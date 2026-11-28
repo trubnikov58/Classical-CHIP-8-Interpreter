@@ -1,0 +1,9 @@
+/trash/
+/.vscode/
+/build/
+
+*.exe
+*.o
+*.obj
+*.a
+*.dll

@@ -3,16 +3,18 @@
 #include <stdbool.h>
 #include <SDL.h>
 
-#define WINDOW_TITLE "Classical CHIP-8 Interpeter"
+#include "chip8.h"
+
+#define WINDOW_TITLE "Classical CHIP-8 Interpreter"
 #define SCREEN_WIDTH 960
 #define SCREEN_HEIGHT 480
 
-struct Screen {
+struct screen {
 	SDL_Window *window;
 	SDL_Renderer *renderer;
 };
 
-void screen_destroy(struct Screen *screen)
+void screen_destroy(struct screen *screen)
 {
 	if (!screen) {
 		return;
@@ -28,7 +30,7 @@ void screen_destroy(struct Screen *screen)
 	SDL_Quit();
 }
 
-bool screen_initialize(struct Screen *screen)
+bool screen_initialize(struct screen *screen)
 {
 	if (!screen) {
 		return false;
@@ -37,13 +39,11 @@ bool screen_initialize(struct Screen *screen)
 	screen->renderer = NULL;
 	screen->window = NULL;
 
-	// Initializing SDL
 	if (SDL_Init(SDL_INIT_VIDEO) < 0) {
 		fprintf(stderr, "error initializing SDL: %s\n", SDL_GetError());
 		return false;
 	}
 
-	// Creating window
 	screen->window = SDL_CreateWindow(WINDOW_TITLE, SDL_WINDOWPOS_CENTERED,
 					  SDL_WINDOWPOS_CENTERED, SCREEN_WIDTH,
 					  SCREEN_HEIGHT, SDL_WINDOW_SHOWN);
@@ -53,7 +53,6 @@ bool screen_initialize(struct Screen *screen)
 		return false;
 	}
 
-	// Creating Renderer
 	screen->renderer = SDL_CreateRenderer(
 		screen->window, -1,
 		SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
@@ -70,12 +69,24 @@ bool screen_initialize(struct Screen *screen)
 
 int main(int argc, char *argv[])
 {
-	(void)argc;
-	(void)argv;
+	if (argc != 2) {
+		fprintf(stderr,
+			"Incorrect parameters. Format: %s <rom "
+			"path>\n",
+			(argc > 0 && argv[0]) ? argv[0] : "./chip8");
+		return EXIT_FAILURE;
+	}
+
+	struct chip8_vm vm;
+	chip8_init(&vm);
+	if (!chip8_load_rom(&vm, argv[1])) {
+		return EXIT_FAILURE;
+	}
+	printf("successfully loaded!\n");
 
 	bool running = true;
 
-	struct Screen screen = {NULL, NULL};
+	struct screen screen = {NULL, NULL};
 	if (!screen_initialize(&screen)) {
 		return EXIT_FAILURE;
 	}

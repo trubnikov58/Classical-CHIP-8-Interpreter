@@ -1,11 +1,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "platform.h"
 #include "chip8.h"
 
 #define WINDOW_TITLE "Classical CHIP-8 Interpreter"
+#define CPU_FREQUENCY 700
+#define DISPLAY_FREQUENCY 60
+#define MICROSECONDS_DELTA_LIMIT 250000
 
 int main(int argc, char *argv[])
 {
@@ -32,11 +36,43 @@ int main(int argc, char *argv[])
 
 	bool running = true;
 
+	const uint64_t cpu_frame_mcs =
+		PLATFORM_MICROSECONDS_PER_SECOND / CPU_FREQUENCY;
+	const uint64_t display_frame_mcs =
+		PLATFORM_MICROSECONDS_PER_SECOND / DISPLAY_FREQUENCY;
+	uint64_t cpu_time_integral = 0;
+	uint64_t display_time_integral = 0;
+	uint64_t prev_time = platform_get_time_mcs(pl);
+
 	while (running) {
 		if (!platform_poll_events(pl)) {
 			running = false;
 		}
-		platform_render(pl, vm.display);
+		uint64_t current_time = platform_get_time_mcs(pl);
+		uint64_t delta_time = current_time - prev_time;
+		if (delta_time > MICROSECONDS_DELTA_LIMIT) {
+			delta_time = MICROSECONDS_DELTA_LIMIT;
+		}
+		cpu_time_integral += delta_time;
+		display_time_integral += delta_time;
+		prev_time = current_time;
+
+		// frequency = 700 Hz
+		while (cpu_time_integral >= cpu_frame_mcs) {
+			cpu_time_integral -= cpu_frame_mcs;
+		}
+
+		// frequency = 60 Hz
+		bool need_render = false;
+		while (display_time_integral >= display_frame_mcs) {
+			chip8_update_timers(&vm);
+			need_render = true;
+			display_time_integral -= display_frame_mcs;
+		}
+		if (need_render) {
+			platform_render(pl, vm.display);
+		}
+		platform_sleep_ms(1);
 	}
 
 	platform_destroy(&pl);

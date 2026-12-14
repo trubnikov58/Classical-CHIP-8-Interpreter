@@ -1,8 +1,10 @@
 #include <SDL.h>
+
 #include <stdlib.h>
 #include <stdio.h>
 #include <limits.h>
 #include <assert.h>
+#include <stdint.h>
 
 #include "platform.h"
 
@@ -12,6 +14,8 @@ struct platform {
 	int width;
 	int height;
 	int scale;
+	Uint64 ticks_frequency;
+	Uint64 start_ticks;
 };
 
 void platform_destroy(struct platform **pl)
@@ -71,9 +75,8 @@ struct platform *platform_create(const char *title, int width, int height,
 		return NULL;
 	}
 
-	pl->renderer = SDL_CreateRenderer(pl->window, -1,
-					  SDL_RENDERER_ACCELERATED |
-						  SDL_RENDERER_PRESENTVSYNC);
+	pl->renderer =
+		SDL_CreateRenderer(pl->window, -1, SDL_RENDERER_ACCELERATED);
 
 	if (!pl->renderer) {
 		fprintf(stderr,
@@ -86,6 +89,15 @@ struct platform *platform_create(const char *title, int width, int height,
 	pl->height = height;
 	pl->width = width;
 	pl->scale = scale;
+
+	pl->ticks_frequency = SDL_GetPerformanceFrequency();
+	if (pl->ticks_frequency == 0) {
+		fprintf(stderr,
+			"fatal: impossible to launch platform. timer error\n");
+		platform_destroy(&pl);
+		return NULL;
+	}
+	pl->start_ticks = SDL_GetPerformanceCounter();
 
 	return pl;
 }
@@ -131,4 +143,21 @@ void platform_render(struct platform *pl, const bool *pixels)
 		}
 	}
 	SDL_RenderPresent(pl->renderer);
+}
+
+uint64_t platform_get_time_mcs(struct platform *pl)
+{
+	assert(pl != NULL);
+	Uint64 ticks_now = SDL_GetPerformanceCounter();
+	Uint64 delta_ticks = ticks_now - pl->start_ticks;
+	return ((delta_ticks / pl->ticks_frequency) *
+		PLATFORM_MICROSECONDS_PER_SECOND) +
+	       ((delta_ticks % pl->ticks_frequency) *
+		PLATFORM_MICROSECONDS_PER_SECOND) /
+		       pl->ticks_frequency;
+}
+
+void platform_sleep_ms(uint32_t ms)
+{
+	SDL_Delay(ms);
 }

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#include <assert.h>
 
 static const uint8_t font[CHIP8_FONT_SIZE] = {
 	0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
@@ -111,4 +112,65 @@ void chip8_update_timers(struct chip8_vm *vm)
 	if (vm->sound_timer > 0) {
 		vm->sound_timer--;
 	}
+}
+
+static enum chip8_status chip8_fetch(struct chip8_vm *vm, uint16_t *opcode)
+{
+	assert(vm != NULL && opcode != NULL);
+	if (vm->register_PC >= CHIP8_MEMORY_SIZE - 1) {
+		vm->last_pc = vm->register_PC;
+		vm->last_opcode = 0;
+		return CHIP8_PC_OUT_OF_BOUNDS;
+	}
+
+	uint8_t first_byte = vm->memory[vm->register_PC];
+	uint8_t second_byte = vm->memory[vm->register_PC + 1];
+	*opcode = ((uint16_t)first_byte << 8) | (uint16_t)second_byte;
+
+	vm->last_opcode = *opcode;
+	vm->last_pc = vm->register_PC;
+
+	vm->register_PC += 2;
+	return CHIP8_OK;
+}
+
+static enum chip8_status chip8_decode(struct chip8_vm *vm, uint16_t opcode)
+{
+	assert(vm != NULL);
+	switch ((opcode & 0xF000) >> 12) {
+	default:
+		return CHIP8_UNKNOWN_OPCODE;
+	}
+}
+
+enum chip8_status chip8_step(struct chip8_vm *vm)
+{
+	assert(vm != NULL);
+	uint16_t opcode = 0;
+	enum chip8_status fetch = chip8_fetch(vm, &opcode);
+	if (fetch != CHIP8_OK) {
+		return fetch;
+	}
+	enum chip8_status decode = chip8_decode(vm, opcode);
+	if (decode != CHIP8_OK) {
+		return decode;
+	}
+	return CHIP8_OK;
+}
+
+const char *chip8_status_str(enum chip8_status status)
+{
+	switch (status) {
+	case CHIP8_OK:
+		return "chip8 OK";
+	case CHIP8_STACK_OVERFLOW:
+		return "chip8 stack overflow";
+	case CHIP8_STACK_UNDERFLOW:
+		return "chip8 stack underflow";
+	case CHIP8_PC_OUT_OF_BOUNDS:
+		return "chip8 pc out of bounds";
+	case CHIP8_UNKNOWN_OPCODE:
+		return "chip8 unknown opcode";
+	}
+	return "chip8 unknown status";
 }

@@ -20,32 +20,39 @@
 #define CHIP8_FONT_START_ADDRESS 0x050
 
 struct chip8_vm {
-	// VM memory
 	uint8_t memory[CHIP8_MEMORY_SIZE];
-
-	// VM registers
 	uint8_t registers_V[CHIP8_REGISTERS_COUNT];
 	uint16_t register_I;
 	uint16_t register_PC;
 
-	// VM stack
 	uint16_t stack[CHIP8_STACK_SIZE];
 	uint8_t stack_pointer;
 
-	// VM timers
 	uint8_t delay_timer;
 	uint8_t sound_timer;
 
-	// VM graphics
 	bool display[CHIP8_DISPLAY_WIDTH * CHIP8_DISPLAY_HEIGHT];
 	bool redraw_flag;
 
-	// VM input
 	bool keypad[CHIP8_KEYBOARD_KEYS_COUNT];
+
+	uint16_t last_opcode;
+	uint16_t last_pc;
+};
+
+enum chip8_status {
+	CHIP8_OK = 0,
+	CHIP8_STACK_OVERFLOW,
+	CHIP8_STACK_UNDERFLOW,
+	CHIP8_PC_OUT_OF_BOUNDS,
+	CHIP8_UNKNOWN_OPCODE
 };
 
 void chip8_init(struct chip8_vm *vm);
 bool chip8_load_rom(struct chip8_vm *vm, const char *rom_path);
 void chip8_update_timers(struct chip8_vm *vm);
+enum chip8_status chip8_step(struct chip8_vm *vm);
+
+const char *chip8_status_str(enum chip8_status status);
 
 #endif

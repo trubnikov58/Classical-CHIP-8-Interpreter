@@ -44,10 +44,13 @@ int main(int argc, char *argv[])
 	uint64_t display_time_integral = 0;
 	uint64_t prev_time = platform_get_time_mcs(pl);
 
+	int exit_code = EXIT_SUCCESS;
 	while (running) {
 		if (!platform_poll_events(pl)) {
 			running = false;
+			break;
 		}
+
 		uint64_t current_time = platform_get_time_mcs(pl);
 		uint64_t delta_time = current_time - prev_time;
 		if (delta_time > MICROSECONDS_DELTA_LIMIT) {
@@ -60,6 +63,29 @@ int main(int argc, char *argv[])
 		// frequency = 700 Hz
 		while (cpu_time_integral >= cpu_frame_mcs) {
 			cpu_time_integral -= cpu_frame_mcs;
+			enum chip8_status step_status = chip8_step(&vm);
+
+			if (step_status != CHIP8_OK) {
+				if (step_status == CHIP8_PC_OUT_OF_BOUNDS) {
+					fprintf(stderr,
+						"error: %s, address: 0x%03X\n",
+						chip8_status_str(step_status),
+						vm.last_pc);
+				} else {
+					fprintf(stderr,
+						"error: %s, opcode: 0x%04X, "
+						"address: "
+						"0x%03X\n",
+						chip8_status_str(step_status),
+						vm.last_opcode, vm.last_pc);
+				}
+				running = false;
+				exit_code = EXIT_FAILURE;
+				break;
+			}
+		}
+		if (!running) {
+			break;
 		}
 
 		// frequency = 60 Hz
@@ -76,5 +102,5 @@ int main(int argc, char *argv[])
 	}
 
 	platform_destroy(&pl);
-	return EXIT_SUCCESS;
+	return exit_code;
 }

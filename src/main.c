@@ -68,14 +68,14 @@ int main(int argc, char *argv[])
 			if (step_status != CHIP8_OK) {
 				if (step_status == CHIP8_PC_OUT_OF_BOUNDS) {
 					fprintf(stderr,
-						"error: %s, address: 0x%03X\n",
+						"error: %s, address: 0x%04X\n",
 						chip8_status_str(step_status),
 						vm.last_pc);
 				} else {
 					fprintf(stderr,
 						"error: %s, opcode: 0x%04X, "
 						"address: "
-						"0x%03X\n",
+						"0x%04X\n",
 						chip8_status_str(step_status),
 						vm.last_opcode, vm.last_pc);
 				}

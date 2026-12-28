@@ -134,13 +134,90 @@ static enum chip8_status chip8_fetch(struct chip8_vm *vm, uint16_t *opcode)
 	return CHIP8_OK;
 }
 
+static enum chip8_status chip8_op_draw(struct chip8_vm *vm, uint8_t x,
+				       uint8_t y, uint8_t height)
+{
+	assert(vm != NULL && x < CHIP8_REGISTERS_COUNT &&
+	       y < CHIP8_REGISTERS_COUNT);
+	uint8_t vx = vm->registers_V[x] % CHIP8_DISPLAY_WIDTH;
+	uint8_t vy = vm->registers_V[y] % CHIP8_DISPLAY_HEIGHT;
+
+	if (vm->register_I >= CHIP8_MEMORY_SIZE ||
+	    height > CHIP8_MEMORY_SIZE - vm->register_I) {
+		return CHIP8_MEMORY_OUT_OF_BOUNDS;
+	}
+	vm->registers_V[0xF] = 0;
+	uint16_t sprite_address = vm->register_I;
+	uint16_t final_address = sprite_address + height;
+	uint8_t disp_y = vy;
+	while (sprite_address < final_address) {
+		uint8_t sprite_byte = vm->memory[sprite_address];
+		uint8_t disp_x = vx;
+		if (disp_y >= CHIP8_DISPLAY_HEIGHT) {
+			break;
+		}
+		for (int shift = 7; shift >= 0; shift--, disp_x++) {
+			if (disp_x >= CHIP8_DISPLAY_WIDTH) {
+				break;
+			}
+			bool sprite_bit = (sprite_byte >> shift) & 1;
+			if (!sprite_bit) {
+				continue;
+			}
+			uint16_t coordinate =
+				(uint16_t)(disp_y * CHIP8_DISPLAY_WIDTH +
+					   disp_x);
+			if (vm->display[coordinate]) {
+				vm->registers_V[0xF] = 1;
+			}
+			vm->display[coordinate] ^= 1;
+		}
+		disp_y++;
+
+		sprite_address++;
+	}
+	vm->redraw_flag = true;
+	return CHIP8_OK;
+}
+
 static enum chip8_status chip8_decode(struct chip8_vm *vm, uint16_t opcode)
 {
 	assert(vm != NULL);
-	switch ((opcode & 0xF000) >> 12) {
+	uint8_t first = (uint8_t)((opcode & 0xF000) >> 12);
+	uint8_t x = (uint8_t)((opcode & 0x0F00) >> 8);
+	uint8_t y = (uint8_t)((opcode & 0x00F0) >> 4);
+	uint8_t n = (uint8_t)(opcode & 0x000F);
+	uint8_t nn = (uint8_t)(opcode & 0x00FF);
+	uint16_t nnn = opcode & 0x0FFF;
+	switch (first) {
+	case 0x0:
+		switch (nnn) {
+		case 0x0E0:
+			memset(vm->display, 0, sizeof(vm->display));
+			vm->redraw_flag = true;
+			break;
+		default:
+			return CHIP8_UNKNOWN_OPCODE;
+		}
+		break;
+	case 0x1:
+		vm->register_PC = nnn;
+		break;
+	case 0x6:
+		vm->registers_V[x] = nn;
+		break;
+	case 0x7:
+		vm->registers_V[x] += nn;
+		break;
+	case 0xA:
+		vm->register_I = nnn;
+		break;
+	case 0xD:
+		return chip8_op_draw(vm, x, y, n);
 	default:
 		return CHIP8_UNKNOWN_OPCODE;
 	}
+	return CHIP8_OK;
 }
 
 enum chip8_status chip8_step(struct chip8_vm *vm)
@@ -171,6 +248,8 @@ const char *chip8_status_str(enum chip8_status status)
 		return "chip8 pc out of bounds";
 	case CHIP8_UNKNOWN_OPCODE:
 		return "chip8 unknown opcode";
+	case CHIP8_MEMORY_OUT_OF_BOUNDS:
+		return "chip8 memory out of bounds";
 	}
 	return "chip8 unknown status";
 }
